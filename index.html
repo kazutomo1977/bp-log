@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>血圧と薬の記録帳</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#1d56c9">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-180.png"><meta name="apple-mobile-web-app-title" content="血圧と薬">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11151d);--ink:light-dark(#141a26,#edf0f6);--sub:light-dark(#525b6b,#a9b2c2);--line:light-dark(#d5dae3,#323a49);--blue:light-dark(#1d56c9,#1b3f8c);--bar:light-dark(#1d56c9,#7ea6ff);--hot:light-dark(#c8321f,#ff8370);--soft:light-dark(#edf2fc,#1b2230)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.in{max-width:1000px;margin:auto}
+h1,h2,p{margin:0}h1{font-size:22px;font-weight:900}h2{font-size:23px;font-weight:900;line-height:1.3;margin-bottom:12px}
+button,.btn{font:700 16px/1.3 inherit;font-family:inherit;min-height:48px;padding:10px 18px;border:2px solid var(--bar);border-radius:10px;background:none;color:var(--bar);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--bar);color:light-dark(#fff,#0d1420)}
+button:disabled{opacity:.5}
+:focus-visible,.btn:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+input{font:16px/1.3 inherit;font-family:inherit;width:100%;min-height:48px;padding:8px 10px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);color:var(--ink)}
+label{font-size:14px;font-weight:700;display:block}.sub{color:var(--sub);font-size:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#top{background:var(--blue);color:#fff}#top .in{display:grid;gap:16px}
+.lcd{background:#dbe0d6;color:#171c19;border-radius:18px;padding:18px 20px;border:8px solid #f5f7fa;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+.lcd div{border-bottom:1px solid #a9b0a5}.lcd b{display:block;font:600 clamp(68px,20vw,112px)/1 "Barlow Condensed",sans-serif}.lcd span{font-size:14px;font-weight:700}
+.lcd p{grid-column:1/-1;font-weight:700;padding-top:6px}
+#top .main{background:#fff;color:#173f94;border-color:#fff;flex:1 1 220px;min-height:58px;font-size:18px;position:relative}
+#top .ghost{color:#fff;border-color:#fff}
+#msg{font-weight:700;min-height:1.6em}
+</style>
+<section class="band" id="top"><div class="in">
+<h1>血圧と薬の記録帳</h1>
+<div class="lcd"><div><span>上（最高）mmHg</span><b id="lS">---</b></div><div><span>下（最低）mmHg</span><b id="lD">--</b></div><p id="lP">まだ記録がありません</p></div>
+<div class="row"><button class="main" id="manual">血圧を記録する</button></div>
+<p id="msg" role="status"></p>
+</div></section>
+
+<style>
+#form{background:var(--soft)}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:10px}.f3 input{font:600 34px/1 "Barlow Condensed",sans-serif;text-align:center}
+#form .row{margin-top:14px}
+#warn{background:var(--hot);color:light-dark(#fff,#1a0805);font-weight:700}
+</style>
+<section class="band" id="warn" role="alert" hidden><p class="in" id="warnT"></p></section>
+<section class="band" id="form" hidden><form class="in" id="rf">
+<h2 id="fT">血圧を記録する</h2>
+<div class="f3"><label>上<input id="s" type="number" inputmode="numeric" min="50" max="280" required></label><label>下<input id="d" type="number" inputmode="numeric" min="30" max="200" required></label><label>脈拍<input id="p" type="number" inputmode="numeric" min="25" max="240"></label></div>
+<label>測った日時（空欄なら今の時刻）<input id="t" type="datetime-local"></label>
+<div class="row"><button class="main">保存する</button><button type="button" id="cancel">やめる</button></div></form></section>
+
+<style>
+#doses{list-style:none;margin:0 0 14px;padding:0}#doses li{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+#doses time{font:600 28px/1 "Barlow Condensed",sans-serif}.late{color:var(--hot);font-weight:700}#miss{border:2px solid var(--hot);border-radius:12px;padding:14px;margin-bottom:14px}#miss h3{margin:0 0 4px;font-size:17px;color:var(--hot)}.two{display:grid;gap:6px;flex:none}.two button{min-height:44px;padding:8px 12px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+#mf{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end;margin-bottom:12px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+</style>
+<section class="band"><div class="in"><h2 id="dT">今日の薬</h2><div id="miss" hidden></div><ul id="doses"></ul><p id="tl" style="font-weight:700;margin-bottom:8px"></p>
+<p class="sub">飲み忘れても、2回分をまとめて飲まないでください。対応は薬の説明書か薬剤師に確認を。</p>
+<details id="hd" hidden><summary>薬の履歴（直近7日）</summary><div id="hist"></div></details><details id="md"><summary>薬を登録・編集</summary><form id="mf"><label>薬の名前<input id="mn" required maxlength="60"></label><label>1回の量（例：1錠・朝食後）<input id="mq" maxlength="60"></label><label>飲む時刻<input id="m1" type="time" required></label><label>2回目（あれば）<input id="m2" type="time"></label><label>3回目（あれば）<input id="m3" type="time"></label><button class="main">薬を追加</button></form><p class="sub">処方どおりに登録してください。</p><div id="meds"></div></details></div></section>
+
+<style>
+#an{background:var(--soft)}.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin:14px 0}
+.st b{display:block;font:600 42px/1.05 "Barlow Condensed",sans-serif}svg{width:100%;height:340px;display:block}#an{--cP:light-dark(#6a3d9a,#cda6f5);--cS:light-dark(#1f4fae,#8db0ff);--cD:light-dark(#b3202c,#ff8b8b);--okS:light-dark(#c3d0f2,#2b3f70);--okD:light-dark(#f3c9d0,#5c2c3a)}#lg{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 6px;font-size:14px;font-weight:700}#lg i{display:inline-block;width:26px;height:12px;margin-right:6px}#lg .l{height:4px;vertical-align:4px}svg text{fill:var(--sub);font-size:13px}
+.on{background:var(--bar);color:light-dark(#fff,#0d1420)}
+</style>
+<section class="band" id="an"><div class="in"><h2 id="aT">記録すると、ここに傾向が出ます</h2><p id="aP"></p>
+<div class="st" id="st"></div><div class="row" id="rg" hidden><button id="r14" class="on">14日</button><button id="r30">30日</button></div><div id="lg" hidden><span><i class="l" style="background:var(--cS)"></i>上の血圧</span><span><i class="l" style="background:var(--cD)"></i>下の血圧</span><span><i class="l" style="background:var(--cP)"></i>脈拍</span><span><i style="background:var(--okS)"></i>上の目安内（135未満）</span><span><i style="background:var(--okD)"></i>下の目安内（85未満）</span></div><svg id="ch" role="img" aria-label="日ごとの平均血圧の折れ線グラフ（上、下、脈拍）"></svg>
+<p class="sub">1日の平均をつないだ線です。それぞれの線が同じ色の背景の上端を超えたら目安以上。目安は、家庭で測る血圧で高血圧とされる135/85以上（日本高血圧学会）です。治療中の目標値は人によって違うので、主治医の指示を優先してください。</p>
+<div class="row" style="margin-top:14px"><button id="copy">受診用のまとめをコピー</button><button id="demo">サンプルを見る</button></div><p id="cm" role="status"></p><textarea id="ct" hidden readonly rows="8" style="width:100%;font-size:16px"></textarea></div></section>
+<section class="band"><div class="in"><h2>記録一覧</h2><div id="log"></div><button id="more" hidden>もっと見る</button><p class="sub" id="store" style="margin-top:18px"></p><h2 style="margin-top:22px">バックアップ</h2><p>記録はこのスマホの中だけにあります。機種変更やブラウザのデータ削除で消えるので、ときどき書き出してください。</p><p class="sub" id="bl"></p><div class="row" style="margin:12px 0"><button id="exp" class="main">書き出す</button><button id="imb">書き出したファイルを読み込む</button><input type="file" id="imp" accept=".json,application/json" hidden></div><p id="bm" role="status"></p><details><summary>記録をすべて削除</summary><p>元に戻せません。残したい場合は、先に書き出してください。</p><button id="wipe" style="margin-top:10px">すべて削除する</button></details><p class="sub">この記録帳は診断をしません。薬の変更や中止は必ず主治医に相談してください。</p></div></section>
+
+<script>{
+const $=i=>document.getElementById(i),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),pad=n=>String(n).padStart(2,'0');
+const day=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const md=t=>{const d=new Date(t);return d.getMonth()+1+'/'+d.getDate()},loc=t=>day(t)+'T'+hm(t),back=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return +d};
+const avg=(a,k)=>a.length?Math.round(a.reduce((n,x)=>n+x[k],0)/a.length):null,high=r=>r.s>=135||r.d>=85,part=t=>{const h=new Date(t).getHours();return h>=4&&h<12?'朝':h>=17||h<4?'夜':'昼'};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const real={readings:[],meds:[],intakes:[]};let S=real,isDemo=false,edit=null,range=14,shown=10,undo=null;
+const say=t=>$('msg').textContent=t;
+
+// 保存：この端末のブラウザの中だけ。外部には送らない
+const KEY='bp-log-v1',COLS=['readings','meds','intakes'];
+const int=(v,a,z)=>Number.isInteger(v)&&v>=a&&v<=z,okT=v=>int(v,0,Date.now()+3e5),okId=v=>typeof v==='string'&&/^[\w-]{1,80}$/.test(v);
+const okItem={readings:x=>okId(x?.id)&&int(x.s,50,280)&&int(x.d,30,200)&&x.s>x.d&&(x.p==null||int(x.p,25,240))&&okT(x.t),meds:x=>okId(x?.id)&&typeof x.name==='string'&&x.name.length<=60&&typeof x.q==='string'&&x.q.length<=60&&Array.isArray(x.times)&&x.times.length>0&&x.times.length<=6&&x.times.every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)),intakes:x=>okId(x?.id)&&okT(x.t)};
+const pick=v=>Object.fromEntries(COLS.map(c=>[c,Array.isArray(v?.[c])?v[c].filter(okItem[c]):[]]));
+function load(){try{const s=localStorage.getItem(KEY);Object.assign(real,pick(s?JSON.parse(s):{}))}catch{say('このブラウザでは記録を読み込めませんでした。プライベートモードなら通常モードで開いてください。')}}
+function save(next){try{localStorage.setItem(KEY,JSON.stringify(next))}catch{throw Error('プライベートモードや容量不足では保存できません。')}Object.assign(real,next);navigator.storage?.persist?.().catch(()=>{})}
+function change(col,f){if(isDemo){S[col]=f(S[col]);return draw()}load();save({...real,[col]:f(real[col])});draw()}
+async function put(col,o){change(col,a=>a.filter(x=>x.id!==o.id).concat(o))}
+async function del(col,id){change(col,a=>a.filter(x=>x.id!==id))}
+const guard=async f=>{try{await f()}catch(e){say('保存できませんでした。'+(e?.message||''));$('msg').scrollIntoView({block:'center'})}};
+const boot=()=>{load();draw();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isDemo){load();draw()}});
+async function give(name,type,text){const f=new File([text],name,{type});if(/iP(hone|ad|od)|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]}))return navigator.share({files:[f]});const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
+const bl=()=>{let t=0;try{t=+localStorage.getItem(KEY+'-saved')}catch{}$('bl').textContent=t?`前回の書き出し：${day(t)}`:'まだ書き出していません。'};
+$('exp').onclick=async()=>{try{load();await give(`血圧と薬の記録_${day(Date.now())}.json`,'application/json',JSON.stringify({app:'bp-log',v:1,...real}));try{localStorage.setItem(KEY+'-saved',Date.now())}catch{}$('bm').textContent='書き出しました。ファイルが保存されたか確かめてください。';bl()}catch(e){$('bm').textContent=e?.name==='AbortError'?'書き出しをやめました。':'書き出せませんでした。'}};
+$('imb').onclick=()=>$('imp').click();
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>1e7)throw 0;const j=JSON.parse(await f.text());if(j?.app!=='bp-log')throw 0;const v=pick(j);load();const next={};let n=0;for(const c of COLS){const have=new Set(real[c].map(x=>x.id)),add=v[c].filter(x=>!have.has(x.id));if(c==='readings')n=add.length;next[c]=real[c].concat(add)}save(next);if(isDemo)$('demo').click();else draw();$('bm').textContent=`読み込みました。血圧の記録を${n}件追加しました。`}catch(x){$('bm').textContent=x instanceof Error&&!(x instanceof SyntaxError)?x.message:'このアプリで書き出したファイルではないため、読み込めませんでした。'}};
+let armed=0;$('wipe').onclick=()=>{if(!armed){armed=setTimeout(()=>{armed=0;$('wipe').textContent='すべて削除する'},6000);$('wipe').textContent='もう一度押すと削除します';return}clearTimeout(armed);armed=0;$('wipe').textContent='すべて削除する';try{save({readings:[],meds:[],intakes:[]});undo=null;draw();$('bm').textContent='すべて削除しました。'}catch(e){$('bm').textContent=e.message}};
+$('store').textContent='記録は外部に送られません。このスマホのブラウザの中だけに保存されます。';bl();
+
+function open(r){edit=r?.id||null;$('rf').reset();$('form').hidden=false;$('fT').textContent=r?'記録を直す':'血圧を記録する';if(r){$('s').value=r.s;$('d').value=r.d;$('p').value=r.p??'';$('t').value=loc(r.t)}$('form').scrollIntoView({block:'nearest'})}
+const shut=()=>{edit=null;$('rf').reset();$('form').hidden=true};
+$('manual').onclick=()=>{open();$('s').focus()};$('cancel').onclick=()=>{shut();say('保存せずに閉じました。')};
+$('rf').onsubmit=e=>{e.preventDefault();const s=+$('s').value,d=+$('d').value,p=+$('p').value||null;if(s<=d)return say('上の値は下の値より大きくなります。確認してください。');
+  const t=$('t').value?+new Date($('t').value):Date.now();if(t>Date.now()+6e4)return say('測った日時が未来になっています。');
+  guard(async()=>{await put('readings',{id:edit||uid(),s,d,p,t});shut();say(isDemo?'サンプルに追加しました（保存はされません）。':'保存しました。');alertFor({s,d})})};
+function alertFor(r){const w=r.s>=180||r.d>=120?'とても高い値です。数分安静にして測り直してください。胸の痛み、息苦しさ、手足の麻痺、ろれつが回らない、激しい頭痛があれば、すぐ119番へ。症状がなくても測り直して高いままなら、すぐに医療機関へ連絡を。':r.s<90?'低めの値です。測り直してください。ふらつきや気分の悪さがあれば医療機関へ連絡を。意識が遠のく、胸が痛むなどがあれば119番へ。':'';$('warnT').textContent=w;$('warn').hidden=!w;if(w)$('warn').scrollIntoView({block:'center'})}
+
+// 薬
+$('mf').onsubmit=e=>{e.preventDefault();const times=[...new Set(['m1','m2','m3'].map(i=>$(i).value).filter(Boolean))].sort();guard(async()=>{await put('meds',{id:uid(),name:$('mn').value.trim(),q:$('mq').value.trim(),times,c:Date.now()});$('mf').reset();say('薬を登録しました。')})};
+const KEEP=7; // 未記録の注意を残す日数
+function dosesOn(k){const n=Date.now();return S.meds.flatMap(m=>m.times.map(t=>{const id=k+'_'+m.id+'_'+t.replace(':',''),due=+new Date(k+'T'+t+':00');return{m,t,k,id,due,got:S.intakes.find(x=>x.id===id),late:due<n&&due>=(m.c||back(0))}}))}
+const doses=()=>dosesOn(day(Date.now())).sort((a,b)=>a.due-b.due);
+const past=()=>{const a=[];for(let i=1;i<=KEEP;i++)a.push(...dosesOn(day(back(i))).filter(x=>x.late));return a.sort((a,b)=>b.due-a.due)};
+function tally(){const a=past().filter(x=>x.due>=back(6)).concat(doses().filter(x=>x.late||x.got));const c={ok:0,skip:0,none:0};a.forEach(x=>c[!x.got?'none':x.got.skip?'skip':'ok']++);return c}
+let last=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const {a,id}=b.dataset;
+  if(a==='take'||a==='skip'){const x=doses().concat(past()).find(x=>x.id===id);if(x&&!x.got)guard(async()=>{const old=x.k!==day(Date.now());last=old?id:null;await put('intakes',{id,t:Date.now(),...(a==='skip'?{skip:true}:old?{after:true}:{})})})}
+  if(a==='untake')guard(()=>{last=null;return del('intakes',id)});
+  if(a==='edit')open(S.readings.find(r=>r.id===id));
+  if(a==='dm'||a==='dr'){const c=a==='dm'?'meds':'readings',o=S[c].find(x=>x.id===id);guard(async()=>{await del(c,id);undo={c,o,demo:isDemo};draw()})}
+  if(a==='undo'&&undo){const u=undo;undo=null;guard(()=>put(u.c,u.o))}});
+
+// 解析
+function stats(){const w=S.readings.filter(r=>r.t>=back(6)),v=S.readings.filter(r=>r.t>=back(13)&&r.t<back(6)),am=w.filter(r=>part(r.t)==='朝'),pm=w.filter(r=>part(r.t)==='夜');return{w,v,am,pm,s:avg(w,'s'),d:avg(w,'d'),p:avg(w.filter(r=>r.p),'p'),vs:avg(v,'s'),hi:w.filter(high).length}}
+function draw(){
+  const R=S.readings=[...S.readings].sort((a,b)=>b.t-a.t),l=R[0];$('lS').textContent=l?l.s:'---';$('lD').textContent=l?l.d:'--';$('lP').textContent=l?`${md(l.t)} ${hm(l.t)}　脈拍 ${l.p??'—'}${isDemo?'　※サンプル':''}`:'まだ記録がありません';
+  const D=doses(),P=past(),M=P.filter(x=>!x.got),left=D.filter(x=>!x.got),late=left.filter(x=>x.late),nx=left.find(x=>x.due>=Date.now()),miss=M.length+late.length;
+  $('dT').textContent=!S.meds.length?'今日の薬':miss?`飲んだか未記録の薬が${miss}件`:nx?`次の薬は${nx.t}`:'今日の薬はすべて記録済み';$('dT').className=miss?'late':'';
+  const two=x=>`<span class="two"><button data-a="take" data-id="${esc(x.id)}" class="main">飲んだ</button>${x.late?`<button data-a="skip" data-id="${esc(x.id)}">飲んでいない</button>`:''}</span>`;
+  const lastX=last&&P.find(x=>x.id===last&&x.got);
+  $('miss').hidden=!M.length&&!lastX;
+  $('miss').innerHTML=(M.length?'<h3>前の日の記録が残っています</h3><p>当日どうだったかを記録してください。今から飲むための表示ではありません。</p>':'')+(lastX?`<div class="item"><span>${md(lastX.due)} ${esc(lastX.t)} の分を「${lastX.got.skip?'飲んでいない':'飲んだ'}」と記録しました</span><button data-a="untake" data-id="${esc(lastX.id)}">取り消す</button></div>`:'')+M.slice(0,6).map(x=>`<div class="item"><span><b>${md(x.due)} ${esc(x.t)}</b><br>${esc(x.m.name)}</span>${two(x)}</div>`).join('')+(M.length>6?`<p>ほか${M.length-6}件。上から記録すると続きが出ます。</p>`:'');
+  $('doses').innerHTML=D.map(x=>`<li><time>${esc(x.t)}</time><div><b>${esc(x.m.name)}</b><div class="${x.late&&!x.got?'late':'sub'}">${x.got?(x.got.skip?'飲んでいないと記録':hm(x.got.t)+' に「飲んだ」を記録'):x.late?'まだ記録がありません':esc(x.m.q)}</div></div>${x.got?`<button data-a="untake" data-id="${esc(x.id)}">取り消す</button>`:two(x)}</li>`).join('')||'<li style="display:block">薬はまだ登録されていません。下の「薬を登録・編集」から追加できます。</li>';
+  const c=tally();$('tl').textContent=c.ok+c.skip+c.none?`直近7日：飲んだ ${c.ok}回　飲んでいない ${c.skip}回　未記録 ${c.none}回`:'';
+  const Hs=doses().filter(x=>x.late||x.got).reverse().concat(P);$('hd').hidden=!Hs.length;
+  $('hist').innerHTML=Hs.map(x=>`<div class="item"><span><b>${md(x.due)} ${esc(x.t)}</b> ${esc(x.m.name)}<br><span class="${x.got&&!x.got.skip?'sub':'late'}">${!x.got?'未記録':x.got.skip?'飲んでいない':'飲んだ'}</span></span>${x.got?`<button data-a="untake" data-id="${esc(x.id)}">取り消す</button>`:''}</div>`).join('');
+  const un=c=>undo&&undo.c===c&&undo.demo===isDemo?'<div class="item"><span>削除しました</span><button data-a="undo">元に戻す</button></div>':'';
+  $('meds').innerHTML=un('meds')+S.meds.map(m=>`<div class="item"><span><b>${esc(m.name)}</b> ${esc(m.q)}<br><span class="sub">${esc(m.times.join('・'))}</span></span><button data-a="dm" data-id="${esc(m.id)}">削除</button></div>`).join('');
+  const a=stats(),n=a.w.length,diff=a.vs!=null&&n?a.s-a.vs:null;
+  $('aT').textContent=n?`直近7日の平均は ${a.s}/${a.d}`:R.length?'直近7日の記録がありません':'記録すると、ここに傾向が出ます';
+  $('aP').textContent=n?(a.s>=135||a.d>=85?'平均が目安の135/85以上です。続くようなら、この記録を主治医に見せてください。':'平均は目安の135/85を下回っています。')+(diff==null?'':diff?`上の値は前の7日より${Math.abs(diff)}${diff>0?'高い':'低い'}です。`:'上の値は前の7日と同じです。')+(n<5?'記録が少ないため、参考程度に見てください。':''):R.length?'新しく測ると平均が出ます。':'血圧を記録するか、サンプルで動きを確かめられます。';
+  const bp=x=>x.length?avg(x,'s')+'/'+avg(x,'d'):'—';
+  $('st').innerHTML=n?[['朝の平均',bp(a.am)],['夜の平均',bp(a.pm)],['脈拍の平均',a.p??'—'],['目安以上だった回数',a.hi+' / '+n]].map(([k,v])=>`<div><span class="sub">${k}</span><b>${v}</b></div>`).join(''):'';
+  $('rg').hidden=!R.length;chart();
+  $('log').innerHTML=un('readings')+(R.slice(0,shown).map(r=>`<div class="item"><span><b class="${high(r)?'late':''}">${+r.s}/${+r.d}</b>　脈拍 ${r.p?+r.p:'—'}<br><span class="sub">${md(r.t)} ${hm(r.t)}（${part(r.t)}）</span></span><span class="row" style="flex-wrap:nowrap"><button data-a="edit" data-id="${esc(r.id)}">直す</button><button data-a="dr" data-id="${esc(r.id)}">削除</button></span></div>`).join('')||'<p>まだ記録がありません。</p>');
+  $('more').hidden=R.length<=shown;$('copy').disabled=!R.length;$('demo').textContent=isDemo?'サンプルを終わる':'サンプルを見る'}
+function chart(){const g=$('ch'),W=g.clientWidth,B=284,L=38,E=W-10;$('lg').hidden=!S.readings.length;g.style.display=S.readings.length?'block':'none';if(!W||!S.readings.length)return;
+  const ds=[];for(let i=range-1;i>=0;i--){const t=back(i),k=day(t),r=S.readings.filter(x=>day(x.t)===k);ds.push({t,i:range-1-i,s:avg(r,'s'),d:avg(r,'d'),p:avg(r.filter(x=>x.p),'p')})}
+  const pp=ds.filter(p=>p.p),T=B+36,P=pp.length?T+96:B,H=P+56;g.style.height=H+'px';
+  const pt=ds.filter(p=>p.s),lo=Math.floor(Math.min(60,...pt.map(p=>p.d))/10)*10,hi=Math.ceil(Math.max(150,...pt.map(p=>p.s+1))/10)*10,st=hi-lo>120?20:10;
+  const y=n=>10+(hi-n)/(hi-lo)*(B-10),x=i=>L+10+i*(E-L-20)/(range-1),z=range===14?5:3.5,ticks=[];for(let n=lo;n<=hi;n+=st)ticks.push(n);
+  const box=(a,b,c)=>`<rect x="${x(0)}" width="${x(range-1)-x(0)}" y="${y(a)}" height="${y(b)-y(a)}" fill="${c}"/>`;
+  const ln=(k,c,name,mark)=>`<polyline points="${pt.map(p=>x(p.i)+','+y(p[k])).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`+pt.map(p=>`<path d="${mark(x(p.i),y(p[k]))}" fill="${c}"><title>${md(p.t)} ${name} ${p[k]}</title></path>`).join('');
+  const pl=Math.floor(Math.min(50,...pp.map(p=>p.p))/10)*10,ph=Math.ceil(Math.max(90,...pp.map(p=>p.p))/10)*10,ps=ph-pl>50?20:10,py=n=>T+(ph-n)/(ph-pl)*(P-T),pk=[];for(let n=pl;n<=ph;n+=ps)pk.push(n);
+  const pulse=pp.length?`<text x="${L}" y="${T-11}" style="fill:var(--cP);font-weight:700">脈拍（回/分）</text>`+pk.map(n=>`<line x1="${L}" x2="${E}" y1="${py(n)}" y2="${py(n)}" stroke="var(--sub)" stroke-opacity=".45"/><text x="${L-7}" y="${py(n)+5}" text-anchor="end">${n}</text>`).join('')+pp.map(p=>`<line x1="${x(p.i)}" x2="${x(p.i)}" y1="${py(p.p)}" y2="${P}" stroke="var(--sub)" stroke-opacity=".7" stroke-dasharray="2 2"/>`).join('')+`<polyline points="${pp.map(p=>x(p.i)+','+py(p.p)).join(' ')}" fill="none" stroke="var(--cP)" stroke-width="3" stroke-linejoin="round"/>`+pp.map(p=>`<circle cx="${x(p.i)}" cy="${py(p.p)}" r="${z}" fill="var(--cP)"><title>${md(p.t)} 脈拍 ${p.p}</title></circle>`).join(''):'';
+  g.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  g.innerHTML=pulse+box(135,85,'var(--okS)')+box(85,lo,'var(--okD)')+ticks.map(n=>`<line x1="${L}" x2="${E}" y1="${y(n)}" y2="${y(n)}" stroke="var(--sub)" stroke-opacity=".45"/><text x="${L-7}" y="${y(n)+5}" text-anchor="end">${n}</text>`).join('')
+  +pt.map(p=>`<line x1="${x(p.i)}" x2="${x(p.i)}" y1="${y(p.s)}" y2="${B}" stroke="var(--sub)" stroke-opacity=".7" stroke-dasharray="2 2"/>`).join('')
+  +ln('s','var(--cS)','上',(a,b)=>`M${a} ${b-z-1}L${a+z+1} ${b}L${a} ${b+z+1}L${a-z-1} ${b}Z`)+ln('d','var(--cD)','下',(a,b)=>`M${a-z} ${b-z}h${2*z}v${2*z}h${-2*z}Z`)
+  +ds.map(p=>(range-1-p.i)%(range===14?1:2)?'':`<text transform="translate(${x(p.i)+5} ${P+8}) rotate(-90)" text-anchor="end">${md(p.t)}</text>`).join('')}
+const setR=n=>{range=n;$('r14').className=n===14?'on':'';$('r30').className=n===30?'on':'';chart()};$('r14').onclick=()=>setR(14);$('r30').onclick=()=>setR(30);
+$('more').onclick=()=>{shown+=30;draw()};
+$('copy').onclick=async()=>{const a=stats(),r=S.readings.filter(x=>x.t>=back(29));const t=[(isDemo?'【サンプル】':'')+'血圧の記録（直近30日）',a.w.length?`直近7日の平均 ${a.s}/${a.d}（${a.w.length}回、135/85以上 ${a.hi}回）`:'','登録中の薬：'+(S.meds.map(m=>`${m.name} ${m.q} ${m.times.join('・')}`).join('、')||'なし'),S.meds.length?$('tl').textContent:'','',...r.map(x=>`${day(x.t)} ${hm(x.t)} ${x.s}/${x.d} 脈拍${x.p??'—'}`)].join('\n');
+  try{await navigator.clipboard.writeText(t);$('cm').textContent='コピーしました。メモやLINEに貼り付けられます。'}catch{$('ct').value=t;$('ct').hidden=false;$('ct').select();$('cm').textContent='下の文章を選んでコピーしてください。'}};
+$('demo').onclick=()=>{isDemo=!isDemo;$('warn').hidden=true;shut();if(isDemo){const r=[];for(let i=0;i<30;i++)for(const [h,o] of [[7,5],[21,-4]]){const t=back(i)+h*36e5+(i*7%30)*6e4;if(t<Date.now()&&(i*3+h)%11)r.push({id:'r'+i+h,s:Math.round(128+i*.35+o+(i*5%9)-4),d:Math.round(79+i*.2+o/2+(i*4%7)-3),p:66+(i*3%9),t})}
+  S={readings:r,meds:[{id:'a',name:'サンプル薬A',q:'1錠・朝食後',times:['08:00'],c:back(5)},{id:'b',name:'サンプル薬B',q:'1錠・夕食後',times:['19:30'],c:back(5)}],intakes:[1,2,3,4,5].flatMap(i=>[['a','0800'],['b','1930']].filter(([m])=>!(i===1&&m==='b')).map(([m,t])=>({id:day(back(i))+'_'+m+'_'+t,t:back(i)})))};say('サンプル表示中です。自分の記録には影響しません。')}else{S=real;say('自分の記録に戻りました。')}draw()};
+const ro=new ResizeObserver(chart);ro.observe($('an'));setInterval(()=>{if(!document.activeElement?.closest('#doses,#meds,#log'))draw()},60000);
+draw();boot();
+}</script></body></html>
